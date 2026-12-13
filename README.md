@@ -1,5 +1,7 @@
 # PLC-Based Automated Piston Assembly & Inspection System
 
+**Live Simulation:** https://jamkhandiamaan.github.io/piston-simulation/
+
 **Target Engine:** TVS Apache RTR 160 (159.7 cc, single-cylinder, 4-stroke, bore 62.0 mm × stroke 57.8 mm)  
 **Course:** Programming Industrial Automation Systems — 3rd-Year Mechanical Engineering, KLE Technological University, Hubli
 
