@@ -48,6 +48,7 @@ export class HelpOverlay {
           <div class="hk"><kbd>1</kbd>–<kbd>6</kbd><span>Camera presets (Overview → Cabinet)</span></div>
           <div class="hk"><kbd>F</kbd><span>Toggle Follow-part camera</span></div>
           <div class="hk"><kbd>T</kbd><span>Start / Stop 90 s Guided Tour</span></div>
+          <div class="hk"><kbd>D</kbd><span>Toggle PLC Ladder Diagram drawer</span></div>
           <div class="hk"><kbd>P</kbd><span>Toggle CODESYS ST Code drawer</span></div>
           <div class="hk"><kbd>L</kbd><span>Toggle 3D station labels</span></div>
           <div class="hk"><kbd>Shift+F</kbd><span>Toggle Fullscreen presentation</span></div>

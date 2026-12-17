@@ -10,6 +10,7 @@ import { BuzzerAudio } from './ui/buzzerAudio.ts';
 import { CodePanel } from './ui/codePanel.ts';
 import { HmiPanel } from './ui/hmiPanel.ts';
 import { IoPanel } from './ui/ioPanel.ts';
+import { LadderPanel } from './ui/ladderPanel.ts';
 import { StageBanner, TimingChart } from './ui/stageBanner.ts';
 import { GuidedTour, HelpOverlay, InspectionPopup } from './ui/tourOverlay.ts';
 
@@ -24,6 +25,7 @@ function main(): void {
 
   let simSpeed = 1;
   let labelsVisible = true;
+  let ladderOpen = false;
   let codeOpen = false;
   let helpOpen = false;
   let plcAccumMs = 0;
@@ -69,6 +71,12 @@ function main(): void {
   const timingChart = new TimingChart();
   const inspectPopup = new InspectionPopup();
   plant.onInspectionResult((ev) => inspectPopup.show(ev));
+
+  const ladderPanel = new LadderPanel(plc.getLadderEngine().getRungs(), () => {
+    ladderOpen = false;
+    ladderPanel.setOpen(false);
+    syncToolbarStates();
+  });
 
   const codePanel = new CodePanel(() => {
     codeOpen = false;
@@ -153,8 +161,21 @@ function main(): void {
       plant.setLabelsVisible(labelsVisible);
       syncToolbarStates();
     },
+    onToggleLadder: () => {
+      ladderOpen = !ladderOpen;
+      if (ladderOpen && codeOpen) {
+        codeOpen = false;
+        codePanel.setOpen(false);
+      }
+      ladderPanel.setOpen(ladderOpen);
+      syncToolbarStates();
+    },
     onToggleCode: () => {
       codeOpen = !codeOpen;
+      if (codeOpen && ladderOpen) {
+        ladderOpen = false;
+        ladderPanel.setOpen(false);
+      }
       codePanel.setOpen(codeOpen);
       syncToolbarStates();
     },
@@ -196,6 +217,7 @@ function main(): void {
   function syncToolbarStates(): void {
     stageBanner.setToggleStates({
       labels: labelsVisible,
+      ladder: ladderOpen,
       code: codeOpen,
       tour: tour.isActive(),
     });
@@ -219,7 +241,7 @@ function main(): void {
   );
 
   workspace.append(ioPanel.element, centerStage, hmiPanel.element);
-  shell.append(stageBanner.element, workspace, codePanel.element);
+  shell.append(stageBanner.element, workspace, ladderPanel.element, codePanel.element);
   app.append(shell, helpOverlay.element);
 
   // Unlock Web Audio on first user interaction
@@ -257,8 +279,21 @@ function main(): void {
         plant.setLabelsVisible(labelsVisible);
         syncToolbarStates();
         break;
+      case 'd':
+        ladderOpen = !ladderOpen;
+        if (ladderOpen && codeOpen) {
+          codeOpen = false;
+          codePanel.setOpen(false);
+        }
+        ladderPanel.setOpen(ladderOpen);
+        syncToolbarStates();
+        break;
       case 'p':
         codeOpen = !codeOpen;
+        if (codeOpen && ladderOpen) {
+          ladderOpen = false;
+          ladderPanel.setOpen(false);
+        }
         codePanel.setOpen(codeOpen);
         syncToolbarStates();
         break;
@@ -325,6 +360,7 @@ function main(): void {
     stageBanner.update(diag.stageIndex, diag.fault);
     ioPanel.update(lastInputs, lastOutputs, now);
     hmiPanel.update(diag, plant.isEStopActive(), simSpeed, plant.faultQueue);
+    ladderPanel.update(plc.getLadderSnapshot(), diag.step, now);
     codePanel.update(diag.step);
     timingChart.draw(diag.simTimeMs);
 

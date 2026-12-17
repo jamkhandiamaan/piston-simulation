@@ -402,3 +402,138 @@ test('PLC completes 200 continuous Auto cycles (OK and NG mix) without fault or 
   assert.equal(diag.totalCycles, 200);
   assert.ok(diag.avgCycleTimeMs > 0);
 });
+
+test('Ladder 10-cycle verification: OK, missing ring, missing pin, jam watchdog + Reset, and E-Stop', () => {
+  const plc = new PlcRuntime();
+  plc.setMode('AUTO');
+  const ix = createDefaultInputs();
+
+  const runCycle = (ringOk: boolean, pinOk: boolean) => {
+    // Wait on Step 10 -> Step 20
+    assert.equal(plc.iStep, 10);
+    let qx = plc.scan(ix);
+    assert.equal(qx.Q_Feeder, true);
+    assert.equal(qx.Q_Conveyor, true);
+
+    ix.I_PartDetect = true;
+    plc.scan(ix);
+    ix.I_PartDetect = false;
+    assert.equal(plc.iStep, 20);
+
+    ix.I_AtStopper = true;
+    plc.scan(ix);
+    assert.equal(plc.iStep, 30);
+
+    ix.I_ClampOpen = false;
+    ix.I_ClampClosed = true;
+    plc.scan(ix);
+    assert.equal(plc.iStep, 40);
+
+    ix.I_RingUp = false;
+    ix.I_RingDown = true;
+    for (let i = 0; i < 100; i++) qx = plc.scan(ix);
+    assert.equal(qx.Q_RingPress, false);
+    ix.I_RingDown = false;
+    ix.I_RingUp = true;
+    plc.scan(ix);
+    assert.equal(plc.iStep, 50);
+
+    ix.I_PinBack = false;
+    ix.I_PinFwd = true;
+    for (let i = 0; i < 80; i++) qx = plc.scan(ix);
+    assert.equal(qx.Q_PinInsert, false);
+    ix.I_PinFwd = false;
+    ix.I_PinBack = true;
+    plc.scan(ix);
+    assert.equal(plc.iStep, 60);
+
+    ix.I_AtStopper = false;
+    ix.I_ClampClosed = false;
+    ix.I_ClampOpen = true;
+    ix.I_AtInspect = true;
+    plc.scan(ix);
+    assert.equal(plc.iStep, 70);
+
+    ix.I_RingPresent = ringOk;
+    ix.I_PinPresent = pinOk;
+    for (let i = 0; i < 121; i++) plc.scan(ix);
+    assert.equal(plc.iStep, 80);
+    assert.equal(plc.xPartOK, ringOk && pinOk);
+
+    ix.I_AtInspect = false;
+    ix.I_RingPresent = false;
+    ix.I_PinPresent = false;
+
+    if (!(ringOk && pinOk)) {
+      ix.I_AtReject = true;
+      qx = plc.scan(ix);
+      assert.equal(qx.Q_Reject, true);
+      ix.I_AtReject = false;
+    } else {
+      qx = plc.scan(ix);
+      assert.equal(qx.Q_Reject, false);
+      assert.equal(qx.Q_Conveyor, true);
+    }
+
+    ix.I_PartInBin = true;
+    plc.scan(ix); // -> 90
+    ix.I_PartInBin = false;
+    plc.scan(ix); // -> 10
+  };
+
+  // Start line
+  ix.I_Start = true;
+  plc.scan(ix);
+  ix.I_Start = false;
+
+  // Cycles 1..7: 7 OK parts, 1 missing ring, 1 missing pin, 1 OK part = 10 cycles
+  for (let i = 0; i < 7; i++) runCycle(true, true);
+  runCycle(false, true); // Cycle 8: missing ring -> NG
+  runCycle(true, false); // Cycle 9: missing pin -> NG
+  runCycle(true, true);  // Cycle 10: OK
+
+  let diag = plc.getDiagnostics();
+  assert.equal(diag.okCount, 8);
+  assert.equal(diag.ngCount, 2);
+
+  // Verify live ladder snapshot has populated counters & power-flow maps
+  const snap = plc.getLadderSnapshot();
+  assert.equal(snap.counters.C_OK?.cv, 8);
+  assert.equal(snap.counters.C_NG?.cv, 2);
+  assert.ok(snap.energizedNodes.size > 0);
+
+  // Inject Conveyor Jam during Step 20 -> 8 s watchdog -> Reset
+  ix.I_PartDetect = true;
+  plc.scan(ix);
+  ix.I_PartDetect = false;
+  assert.equal(plc.iStep, 20);
+  for (let i = 0; i < 801; i++) plc.scan(ix);
+  assert.equal(plc.xFault, true);
+  assert.ok(plc.getDiagnostics().alarms[0]?.message.includes('Step 20'));
+
+  ix.I_Reset = true;
+  plc.scan(ix);
+  ix.I_Reset = false;
+  assert.equal(plc.xFault, false);
+  assert.equal(plc.iStep, 0);
+
+  // Restart, trigger E-Stop mid-cycle, verify recovery
+  ix.I_Start = true;
+  plc.scan(ix);
+  ix.I_Start = false;
+  assert.equal(plc.iStep, 10);
+  ix.I_EStop = false;
+  const qxStop = plc.scan(ix);
+  assert.equal(plc.xFault, true);
+  assert.equal(plc.iStep, 0);
+  assert.equal(qxStop.Q_Conveyor, false);
+  assert.equal(qxStop.Q_Buzzer, true);
+
+  ix.I_EStop = true;
+  ix.I_Reset = true;
+  plc.scan(ix);
+  ix.I_Reset = false;
+  diag = plc.getDiagnostics();
+  assert.equal(diag.fault, false);
+  assert.equal(diag.step, 0);
+});

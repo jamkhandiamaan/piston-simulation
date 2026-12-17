@@ -11,6 +11,7 @@ const STAGES: ReadonlyArray<{ name: string; colorClass: string }> = [
 
 export interface StageBannerActions {
   onToggleLabels: () => void;
+  onToggleLadder: () => void;
   onToggleCode: () => void;
   onToggleTour: () => void;
   onToggleHelp: () => void;
@@ -21,6 +22,7 @@ export class StageBanner {
   public readonly element: HTMLElement;
   private readonly stageEls: HTMLElement[] = [];
   private readonly tourBtn: HTMLButtonElement;
+  private readonly ladderBtn: HTMLButtonElement;
   private readonly codeBtn: HTMLButtonElement;
   private readonly labelsBtn: HTMLButtonElement;
 
@@ -42,12 +44,13 @@ export class StageBanner {
     toolbar.className = 'top-toolbar';
 
     this.labelsBtn = this.makeToolBtn('Labels (L)', 'active', actions.onToggleLabels);
+    this.ladderBtn = this.makeToolBtn('Ladder (D)', '', actions.onToggleLadder);
     this.codeBtn = this.makeToolBtn('ST Code (P)', '', actions.onToggleCode);
     this.tourBtn = this.makeToolBtn('Guided Tour (T)', 'tour-cta', actions.onToggleTour);
     const helpBtn = this.makeToolBtn('Shortcuts (H)', '', actions.onToggleHelp);
     const fsBtn = this.makeToolBtn('Fullscreen (Shift+F)', '', actions.onToggleFullscreen);
 
-    toolbar.append(this.labelsBtn, this.codeBtn, this.tourBtn, helpBtn, fsBtn);
+    toolbar.append(this.labelsBtn, this.ladderBtn, this.codeBtn, this.tourBtn, helpBtn, fsBtn);
     titleRow.append(titleBlock, toolbar);
 
     const ribbon = document.createElement('div');
@@ -85,10 +88,12 @@ export class StageBanner {
 
   public setToggleStates(opts: {
     labels: boolean;
+    ladder: boolean;
     code: boolean;
     tour: boolean;
   }): void {
     this.labelsBtn.classList.toggle('active', opts.labels);
+    this.ladderBtn.classList.toggle('active', opts.ladder);
     this.codeBtn.classList.toggle('active', opts.code);
     this.tourBtn.classList.toggle('active', opts.tour);
     this.tourBtn.textContent = opts.tour ? 'Stop Tour (T)' : 'Guided Tour (T)';
